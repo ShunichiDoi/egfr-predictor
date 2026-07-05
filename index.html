@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>eGFR低下予測</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8f6;
+      --ink: #18201d;
+      --muted: #65706a;
+      --line: #d8ded8;
+      --panel: #ffffff;
+      --accent: #256f61;
+      --accent-2: #be5b34;
+      --good: #2f7a4f;
+      --warn: #aa6b10;
+      --bad: #a8423a;
+      --shadow: 0 16px 34px rgba(20, 32, 28, .09);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) 1fr;
+      min-height: 100vh;
+    }
+
+    aside {
+      background: #ffffff;
+      border-right: 1px solid var(--line);
+      padding: 24px;
+      overflow: auto;
+    }
+
+    main {
+      padding: 28px;
+      overflow: auto;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      line-height: 1.2;
+    }
+
+    .lead {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .section {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      margin-top: 16px;
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 13px;
+    }
+
+    label {
+      color: #2d3934;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input,
+    select {
+      width: 100%;
+      border: 1px solid #cfd6d0;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 11px;
+      min-height: 42px;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 111, 97, .13);
+      outline: 0;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 35px;
+      color: #2d3934;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .check input {
+      width: 17px;
+      height: 17px;
+      min-height: auto;
+      accent-color: var(--accent);
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric,
+    .chart-panel,
+    .table-panel,
+    .note-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric {
+      padding: 17px;
+      min-height: 116px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 31px;
+      line-height: 1.05;
+    }
+
+    .metric small {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .chart-panel {
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 0 0 12px;
+      color: #34403b;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--accent);
+    }
+
+    .swatch.treatment {
+      background: var(--accent-2);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 430px;
+    }
+
+    .below {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(280px, 390px);
+      gap: 18px;
+    }
+
+    .table-panel,
+    .note-panel {
+      padding: 18px;
+    }
+
+    .panel-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 7px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    .notes {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: #34403b;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 750;
+      color: #fff;
+    }
+
+    .pill.good {
+      background: var(--good);
+    }
+
+    .pill.warn {
+      background: var(--warn);
+    }
+
+    .pill.bad {
+      background: var(--bad);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      min-height: 42px;
+      padding: 9px 13px;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      font-weight: 750;
+    }
+
+    button.secondary {
+      color: var(--ink);
+      background: #e7ebe7;
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .results,
+      .below {
+        grid-template-columns: 1fr;
+      }
+
+      canvas {
+        height: 330px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      aside,
+      main {
+        padding: 18px;
+      }
+
+      .row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>eGFR低下予測</h1>
+      <p class="lead">年単位のeGFR推移を説明するための簡易モデルです。実測値が2点以上ある場合は、実測slopeを優先してください。</p>
+
+      <form id="form">
+        <div class="section">
+          <h2>基本情報</h2>
+          <div class="row">
+            <div class="field">
+              <label for="egfr">現在のeGFR</label>
+              <input id="egfr" type="number" min="5" max="130" step="1" value="45">
+            </div>
+            <div class="field">
+              <label for="years">予測年数</label>
+              <input id="years" type="number" min="1" max="20" step="1" value="10">
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="age">年齢</label>
+              <input id="age" type="number" min="18" max="100" step="1" value="72">
+            </div>
+            <div class="field">
+              <label for="sbp">収縮期血圧</label>
+              <input id="sbp" type="number" min="80" max="240" step="1" value="138">
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>尿蛋白・原疾患</h2>
+          <div class="field">
+            <label for="proteinType">入力する尿所見</label>
+            <select id="proteinType">
+              <option value="upcr">UPCR 尿蛋白/Cr比 (g/gCr)</option>
+              <option value="uacr">UACR 尿アルブミン/Cr比 (mg/gCr)</option>
+              <option value="dipstick">尿蛋白定性</option>
+            </select>
+          </div>
+          <div class="field" id="proteinValueWrap">
+            <label for="proteinValue">値</label>
+            <input id="proteinValue" type="number" min="0" step="0.01" value="0.30">
+          </div>
+          <div class="field" id="dipstickWrap" hidden>
+            <label for="dipstick">尿蛋白定性</label>
+            <select id="dipstick">
+              <option value="0">陰性/±</option>
+              <option value="1">1+</option>
+              <option value="2">2+</option>
+              <option value="3">3+以上</option>
+            </select>
+          </div>
+          <label class="check"><input id="dm" type="checkbox">糖尿病あり</label>
+          <label class="check"><input id="htn" type="checkbox" checked>高血圧あり</label>
+          <label class="check"><input id="cvd" type="checkbox">心不全または心血管疾患あり</label>
+        </div>
+
+        <div class="section">
+          <h2>治療・生活</h2>
+          <label class="check"><input id="ras" type="checkbox">ACE阻害薬/ARB使用中</label>
+          <label class="check"><input id="sglt2" type="checkbox">SGLT2阻害薬使用中</label>
+          <label class="check"><input id="finerenone" type="checkbox">フィネレノン使用中</label>
+          <p class="lead" style="margin: -3px 0 10px">フィネレノンは初期dip後の慢性eGFR低下速度改善として反映します。非糖尿病CKDは参考シナリオです。</p>
+          <label class="check"><input id="salt" type="checkbox">減塩ができている</label>
+          <label class="check"><input id="nsaid" type="checkbox">NSAIDs常用/脱水リスクあり</label>
+          <label class="check"><input id="smoking" type="checkbox">喫煙あり</label>
+          <div class="actions">
+            <button type="submit">再計算</button>
+            <button class="secondary" type="button" id="reset">初期化</button>
+          </div>
+        </div>
+      </form>
+    </aside>
+
+    <main>
+      <div class="results">
+        <div class="metric">
+          <span>推定年間低下量</span>
+          <strong id="slope">-2.4</strong>
+          <small>mL/min/1.73m²/年</small>
+        </div>
+        <div class="metric">
+          <span id="finalYearLabel">10年後の推定eGFR</span>
+          <strong id="finalEgfr">21</strong>
+          <small id="finalLabel">CKD G4相当</small>
+        </div>
+        <div class="metric">
+          <span id="treatedYearLabel">治療介入後の推定eGFR</span>
+          <strong id="treatedFinalEgfr">28</strong>
+          <small id="treatedBenefit">+7 mL/min/1.73m²</small>
+        </div>
+        <div class="metric">
+          <span>進行速度</span>
+          <strong id="riskBadge"><span class="pill warn">中等度</span></strong>
+          <small id="riskText">蛋白尿と血圧管理が主な介入点です</small>
+        </div>
+      </div>
+
+      <section class="chart-panel">
+        <div class="legend">
+          <span class="legend-item"><span class="swatch"></span>現状維持</span>
+          <span class="legend-item"><span class="swatch treatment"></span>治療介入後</span>
+        </div>
+        <canvas id="chart" width="1000" height="520" aria-label="eGFR推移グラフ"></canvas>
+      </section>
+
+      <div class="below">
+        <section class="table-panel">
+          <h2 class="panel-title">年ごとの予測</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>年</th>
+                <th>現状維持</th>
+                <th>治療介入後</th>
+                <th>差</th>
+                <th>G分類</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </section>
+
+        <section class="note-panel">
+          <h2 class="panel-title">介入ポイント</h2>
+          <ul class="notes" id="notes"></ul>
+          <p class="lead" style="margin-top:16px">この予測は診療判断の代替ではありません。急性腎障害、薬剤性、尿路閉塞、腎炎などでは実際の変化と大きくずれます。</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const form = document.querySelector("#form");
+    const chart = document.querySelector("#chart");
+    const ctx = chart.getContext("2d");
+    const proteinType = document.querySelector("#proteinType");
+    const proteinValueWrap = document.querySelector("#proteinValueWrap");
+    const dipstickWrap = document.querySelector("#dipstickWrap");
+
+    const defaults = {
+      egfr: 45,
+      years: 10,
+      age: 72,
+      sbp: 138,
+      proteinType: "upcr",
+      proteinValue: 0.30,
+      dipstick: "0",
+      dm: false,
+      htn: true,
+      cvd: false,
+      ras: false,
+      sglt2: false,
+      finerenone: false,
+      salt: false,
+      nsaid: false,
+      smoking: false
+    };
+
+    function val(id) {
+      return document.querySelector("#" + id).value;
+    }
+
+    function checked(id) {
+      return document.querySelector("#" + id).checked;
+    }
+
+    function num(id) {
+      return Number(val(id));
+    }
+
+    function ckdStage(egfr) {
+      if (egfr >= 90) return "G1";
+      if (egfr >= 60) return "G2";
+      if (egfr >= 45) return "G3a";
+      if (egfr >= 30) return "G3b";
+      if (egfr >= 15) return "G4";
+      return "G5";
+    }
+
+    function proteinBurden(input) {
+      if (input.proteinType === "uacr") {
+        if (input.proteinValue >= 300) return 3;
+        if (input.proteinValue >= 30) return 2;
+        return 1;
+      }
+      if (input.proteinType === "upcr") {
+        if (input.proteinValue >= 0.5) return 3;
+        if (input.proteinValue >= 0.15) return 2;
+        return 1;
+      }
+      return Number(input.dipstick) + 1;
+    }
+
+    function estimateSlope(input) {
+      const burden = proteinBurden(input);
+      let decline = 0.8;
+
+      if (input.egfr < 30) decline += 0.7;
+      else if (input.egfr < 45) decline += 0.45;
+      else if (input.egfr < 60) decline += 0.25;
+
+      decline += Math.max(0, input.age - 60) * 0.012;
+      if (input.dm) decline += 0.55;
+      if (input.htn) decline += 0.35;
+      if (input.cvd) decline += 0.25;
+      if (input.sbp >= 160) decline += 0.9;
+      else if (input.sbp >= 140) decline += 0.55;
+      else if (input.sbp >= 130) decline += 0.25;
+      else if (input.sbp < 105) decline += 0.12;
+
+      if (burden === 2) decline += 0.85;
+      if (burden >= 3) decline += 1.75;
+
+      if (input.ras && input.htn && burden >= 2) decline -= 0.55;
+      else if (input.ras && burden >= 2) decline -= 0.35;
+      if (input.sglt2 && (burden >= 2 || input.egfr < 45 || input.cvd || input.dm)) decline -= 0.65;
+      if (input.finerenone && input.egfr >= 25 && burden >= 2) {
+        if (input.dm) decline -= burden >= 3 ? 1.05 : 0.75;
+        else decline -= burden >= 3 ? 0.55 : 0.35;
+      }
+      if (input.salt) decline -= 0.25;
+      if (input.nsaid) decline += 0.75;
+      if (input.smoking) decline += 0.25;
+
+      return -Math.max(0.2, Math.min(8, decline));
+    }
+
+    function treatmentDip(input, year) {
+      let dip = 0;
+      if (input.sglt2 && year === 1) dip -= 2.0;
+      if (input.ras && year === 1) dip -= 1.0;
+      if (input.finerenone && input.egfr >= 25 && year === 1) dip -= input.dm ? 1.5 : 1.0;
+      return dip;
+    }
+
+    function buildTreatedInput(input) {
+      const burden = proteinBurden(input);
+      const treated = { ...input };
+      if (burden >= 2 && input.htn) treated.ras = true;
+      if (burden >= 3 || input.egfr < 45 || input.cvd || input.dm) treated.sglt2 = true;
+      if (input.dm && burden >= 2 && treated.ras) treated.finerenone = true;
+      if (!input.dm && burden >= 3 && input.egfr >= 25 && treated.ras) treated.finerenone = true;
+      treated.salt = true;
+      treated.nsaid = false;
+      return treated;
+    }
+
+    function collect() {
+      return {
+        egfr: num("egfr"),
+        years: Math.round(num("years")),
+        age: num("age"),
+        sbp: num("sbp"),
+        proteinType: val("proteinType"),
+        proteinValue: num("proteinValue"),
+        dipstick: val("dipstick"),
+        dm: checked("dm"),
+        htn: checked("htn"),
+        cvd: checked("cvd"),
+        ras: checked("ras"),
+        sglt2: checked("sglt2"),
+        finerenone: checked("finerenone"),
+        salt: checked("salt"),
+        nsaid: checked("nsaid"),
+        smoking: checked("smoking")
+      };
+    }
+
+    function buildSeries(input, slope) {
+      const rows = [];
+      for (let year = 0; year <= input.years; year++) {
+        const dip = treatmentDip(input, year);
+        const egfr = Math.max(0, input.egfr + slope * year + dip);
+        rows.push({ year, egfr });
+      }
+      return rows;
+    }
+
+    function drawChart(rows, treatedRows, input) {
+      const width = chart.width;
+      const height = chart.height;
+      ctx.clearRect(0, 0, width, height);
+      const pad = { left: 66, right: 24, top: 26, bottom: 54 };
+      const allValues = rows.concat(treatedRows).map(r => r.egfr);
+      const maxY = Math.max(100, Math.ceil((Math.max(...allValues, input.egfr) + 10) / 10) * 10);
+      const minY = 0;
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      function x(year) {
+        return pad.left + (year / input.years) * plotW;
+      }
+
+      function y(egfr) {
+        return pad.top + (maxY - egfr) / (maxY - minY) * plotH;
+      }
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+
+      const bands = [
+        { lower: 90, upper: maxY, color: "#eef7ef" },
+        { lower: 60, upper: 90, color: "#f4f8eb" },
+        { lower: 45, upper: 60, color: "#fff7df" },
+        { lower: 30, upper: 45, color: "#fdebd8" },
+        { lower: 15, upper: 30, color: "#f9dedb" },
+        { lower: 0, upper: 15, color: "#efd5d6" }
+      ];
+      bands.forEach(b => {
+        const upper = Math.min(maxY, b.upper);
+        const lower = Math.max(minY, b.lower);
+        if (upper <= lower) return;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(pad.left, y(upper), plotW, y(lower) - y(upper));
+      });
+
+      ctx.strokeStyle = "#d3dad4";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#65706a";
+      ctx.font = "24px Segoe UI, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let tick = 0; tick <= maxY; tick += 15) {
+        const yy = y(tick);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, yy);
+        ctx.lineTo(width - pad.right, yy);
+        ctx.stroke();
+        ctx.fillText(String(tick), pad.left - 10, yy);
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let year = 0; year <= input.years; year++) {
+        if (year % Math.ceil(input.years / 10) === 0 || year === input.years) {
+          ctx.fillText(String(year), x(year), height - pad.bottom + 17);
+        }
+      }
+
+      function drawLine(series, color, widthPx) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = widthPx;
+        ctx.beginPath();
+        series.forEach((row, index) => {
+          if (index === 0) ctx.moveTo(x(row.year), y(row.egfr));
+          else ctx.lineTo(x(row.year), y(row.egfr));
+        });
+        ctx.stroke();
+
+        series.forEach(row => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x(row.year), y(row.egfr), 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      drawLine(rows, "#256f61", 5);
+      drawLine(treatedRows, "#be5b34", 5);
+
+      ctx.fillStyle = "#18201d";
+      ctx.font = "26px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("eGFR", 18, 18);
+      ctx.textAlign = "center";
+      ctx.fillText("年", pad.left + plotW / 2, height - 30);
+    }
+
+    function renderNotes(input, slope, treatedInput) {
+      const burden = proteinBurden(input);
+      const notes = [];
+      if (burden >= 2 && input.htn && !input.ras) notes.push("蛋白尿を伴う高血圧では、ARB/ACE阻害薬を優先して検討します。");
+      if ((burden >= 3 || input.egfr < 45 || input.cvd || input.dm) && !input.sglt2) notes.push("進行リスクがあるCKDでは、SGLT2阻害薬の適応を確認します。");
+      if (input.dm && burden >= 2 && input.ras && !input.finerenone) notes.push("2型糖尿病CKDでアルブミン尿が残る場合、K値を確認してフィネレノン追加を検討します。");
+      if (!input.dm && burden >= 3 && input.ras && !input.finerenone) notes.push("非糖尿病CKDでのフィネレノンは参考シナリオとして反映しています。実臨床では適応、K値、eGFRを確認してください。");
+      if (input.sbp >= 140) notes.push("収縮期血圧が高く、eGFR低下と蛋白尿の主要な増悪因子です。");
+      if (!input.salt) notes.push("減塩は血圧と蛋白尿を下げ、薬物治療の効果を支えます。");
+      if (input.nsaid) notes.push("NSAIDs常用や脱水は急性腎障害を介してeGFR低下を早めます。");
+      if (Math.abs(slope) >= 3) notes.push("年間3以上の低下は速い進行として、腎臓内科紹介や原因再評価を考えます。");
+      if (treatedInput.ras && !input.ras) notes.push("治療介入後ラインでは、適応がある場合のARB/ACE阻害薬追加を反映しています。");
+      if (treatedInput.sglt2 && !input.sglt2) notes.push("治療介入後ラインでは、進行リスクに応じたSGLT2阻害薬追加を反映しています。");
+      if (treatedInput.finerenone && !input.finerenone) notes.push("治療介入後ラインでは、フィネレノンによる初期dipと慢性eGFR slope改善を反映しています。");
+      if (input.finerenone && input.egfr < 25) notes.push("eGFR 25未満ではフィネレノン開始は推奨されにくいため、このモデルでは効果を反映していません。");
+      if (!notes.length) notes.push("現在の入力では進行速度は比較的ゆるやかです。実測eGFRの経時変化で補正してください。");
+
+      document.querySelector("#notes").innerHTML = notes.map(note => `<li>${note}</li>`).join("");
+    }
+
+    function render() {
+      const input = collect();
+      const treatedInput = buildTreatedInput(input);
+      const slope = estimateSlope(input);
+      const treatedSlope = estimateSlope(treatedInput);
+      const rows = buildSeries(input, slope);
+      const treatedRows = buildSeries(treatedInput, treatedSlope);
+      const final = rows[rows.length - 1].egfr;
+      const treatedFinal = treatedRows[treatedRows.length - 1].egfr;
+      const benefit = treatedFinal - final;
+      const absSlope = Math.abs(slope);
+      let level = "good";
+      let label = "緩徐";
+      let text = "生活・薬剤リスクの見直しを継続";
+      if (absSlope >= 3) {
+        level = "bad";
+        label = "速い";
+        text = "原因再評価と腎臓内科紹介を検討";
+      } else if (absSlope >= 1.5) {
+        level = "warn";
+        label = "中等度";
+        text = "蛋白尿と血圧管理が主な介入点です";
+      }
+
+      document.querySelector("#slope").textContent = slope.toFixed(1);
+      document.querySelector("#finalYearLabel").textContent = `${input.years}年後の推定eGFR`;
+      document.querySelector("#treatedYearLabel").textContent = `${input.years}年後: 治療介入後`;
+      document.querySelector("#finalEgfr").textContent = Math.round(final);
+      document.querySelector("#finalLabel").textContent = `CKD ${ckdStage(final)}相当`;
+      document.querySelector("#treatedFinalEgfr").textContent = Math.round(treatedFinal);
+      document.querySelector("#treatedBenefit").textContent =
+        `${benefit >= 0 ? "+" : ""}${benefit.toFixed(1)} mL/min/1.73m² / ${input.years}年`;
+      document.querySelector("#riskBadge").innerHTML = `<span class="pill ${level}">${label}</span>`;
+      document.querySelector("#riskText").textContent = text;
+      document.querySelector("#tableBody").innerHTML = rows.map((row, index) => {
+        const treated = treatedRows[index];
+        const diff = treated.egfr - row.egfr;
+        return `
+        <tr>
+          <td>${row.year}年後</td>
+          <td>${row.egfr.toFixed(1)}</td>
+          <td>${treated.egfr.toFixed(1)}</td>
+          <td>${diff >= 0 ? "+" : ""}${diff.toFixed(1)}</td>
+          <td>${ckdStage(row.egfr)} / ${ckdStage(treated.egfr)}</td>
+        </tr>
+      `;
+      }).join("");
+
+      renderNotes(input, slope, treatedInput);
+      drawChart(rows, treatedRows, input);
+    }
+
+    function syncProteinUi() {
+      const isDipstick = proteinType.value === "dipstick";
+      proteinValueWrap.hidden = isDipstick;
+      dipstickWrap.hidden = !isDipstick;
+      document.querySelector("label[for='proteinValue']").textContent =
+        proteinType.value === "uacr" ? "UACR (mg/gCr)" : "UPCR (g/gCr)";
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      render();
+    });
+
+    proteinType.addEventListener("change", () => {
+      syncProteinUi();
+      render();
+    });
+
+    form.addEventListener("input", render);
+
+    document.querySelector("#reset").addEventListener("click", () => {
+      Object.entries(defaults).forEach(([key, value]) => {
+        const el = document.querySelector("#" + key);
+        if (!el) return;
+        if (el.type === "checkbox") el.checked = value;
+        else el.value = value;
+      });
+      syncProteinUi();
+      render();
+    });
+
+    syncProteinUi();
+    render();
+  </script>
+</body>
+</html>
